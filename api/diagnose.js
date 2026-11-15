@@ -168,7 +168,11 @@ export default async function handler(request, response) {
 
   const provider = String(process.env.AI_PROVIDER || (process.env.XAI_API_KEY ? "xai" : "")).toLowerCase();
   const model = process.env.AI_MODEL || (provider === "xai" ? "grok-4.7" : "");
-  const apiKey = provider === "anthropic" ? process.env.ANTHROPIC_API_KEY : provider === "xai" ? process.env.XAI_API_KEY : process.env.OPENAI_API_KEY;
+  const rawApiKey = provider === "anthropic" ? process.env.ANTHROPIC_API_KEY : provider === "xai" ? process.env.XAI_API_KEY : process.env.OPENAI_API_KEY;
+  const apiKey = rawApiKey
+    ?.trim()
+    .replace(/^Bearer\s+/i, "")
+    .replace(/^(["'])(.*)\1$/, "$2");
   if (!provider || !model || !apiKey) return response.status(200).json(deterministicAssessment(description));
 
   try {
