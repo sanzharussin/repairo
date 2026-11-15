@@ -22,13 +22,18 @@ Rules:
 - Never invent facts from an unclear photo. Missing evidence lowers confidence and should produce amber.
 - The only allowed lesson IDs are leaky-faucet and repair-drywall.`;
 
-function stripNegatedHazards(text) {
-  return text.replace(/\b(no|not|without|neither)\s+(visible\s+)?(gas|sparks?|smoke|active flooding|flooding)(\s+(or|and)\s+(gas|sparks?|smoke|active flooding|flooding))*/gi, "");
-}
-
 function hardSafetyResult(description) {
-  const text = stripNegatedHazards(description);
-  const match = SAFETY_RULES.find((rule) => rule.pattern.test(text));
+  const match = SAFETY_RULES.find((rule) => {
+    const hazard = description.match(rule.pattern);
+    if (!hazard || hazard.index == null) return false;
+
+    // Treat a hazard as negated only inside its current clause. This handles
+    // natural input such as "No flooding, sparks, or gas smell" without
+    // hiding a real warning in "No flooding, but I smell gas".
+    const beforeHazard = description.slice(Math.max(0, hazard.index - 80), hazard.index);
+    const currentClause = beforeHazard.split(/[.!?;]|\b(?:but|however|although|except)\b/i).at(-1) || "";
+    return !/\b(?:no|not|without|neither|none|deny|denies|denied)\b/i.test(currentClause);
+  });
   if (!match) return null;
   return {
     riskLevel: "red",
