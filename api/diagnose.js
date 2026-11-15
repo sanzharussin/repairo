@@ -174,6 +174,8 @@ export default async function handler(request, response) {
     return response.status(200).json(validateAssessment(extractJson(raw)));
   } catch (error) {
     const fallback = deterministicAssessment(description);
-    return response.status(200).json({ ...fallback, fallbackReason: "AI provider unavailable" });
+    const providerError = error instanceof Error ? error.message : "AI provider unavailable";
+    console.error("AI provider unavailable", { provider, model, providerError });
+    return response.status(200).json({ ...fallback, fallbackReason: providerError });
   }
 }
