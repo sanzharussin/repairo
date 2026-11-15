@@ -83,27 +83,31 @@ function parseDataUrl(image) {
   return match ? { mediaType: match[1], data: match[2] } : null;
 }
 
-async function callOpenAICompatible({ provider, apiKey, model, description, location, image, skillProfile }) {
+async function callResponsesProvider({ provider, apiKey, model, description, location, image, skillProfile }) {
   const baseUrl = provider === "xai" ? "https://api.x.ai/v1" : "https://api.openai.com/v1";
   const userContent = [
-    { type: "text", text: JSON.stringify({ description, location, skillProfile }) },
+    { type: "input_text", text: JSON.stringify({ description, location, skillProfile }) },
   ];
-  if (image) userContent.push({ type: "image_url", image_url: { url: image, detail: "low" } });
-  const response = await fetch(`${baseUrl}/chat/completions`, {
+  if (image) userContent.unshift({ type: "input_image", image_url: image, detail: "high" });
+  const response = await fetch(`${baseUrl}/responses`, {
     method: "POST",
     headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
     body: JSON.stringify({
       model,
+      store: false,
       temperature: provider === "xai" ? 0.7 : 0.2,
-      messages: [
-        { role: "system", content: SYSTEM_PROMPT },
+      input: [
+        { role: "system", content: [{ type: "input_text", text: SYSTEM_PROMPT }] },
         { role: "user", content: userContent },
       ],
     }),
   });
   if (!response.ok) throw new Error(`${provider} returned ${response.status}`);
   const payload = await response.json();
-  return payload.choices?.[0]?.message?.content;
+  return payload.output
+    ?.flatMap((item) => item.content || [])
+    .find((item) => item.type === "output_text")
+    ?.text;
 }
 
 async function callAnthropic({ apiKey, model, description, location, image, skillProfile }) {
@@ -154,14 +158,14 @@ export default async function handler(request, response) {
   const safetyResult = hardSafetyResult(description);
   if (safetyResult) return response.status(200).json(safetyResult);
 
-  const provider = String(process.env.AI_PROVIDER || "").toLowerCase();
-  const model = process.env.AI_MODEL;
+  const provider = String(process.env.AI_PROVIDER || (process.env.XAI_API_KEY ? "xai" : "")).toLowerCase();
+  const model = process.env.AI_MODEL || (provider === "xai" ? "grok-4.7" : "");
   const apiKey = provider === "anthropic" ? process.env.ANTHROPIC_API_KEY : provider === "xai" ? process.env.XAI_API_KEY : process.env.OPENAI_API_KEY;
   if (!provider || !model || !apiKey) return response.status(200).json(deterministicAssessment(description));
 
   try {
     const args = { provider, apiKey, model, description, location, image, skillProfile };
-    const raw = provider === "anthropic" ? await callAnthropic(args) : await callOpenAICompatible(args);
+    const raw = provider === "anthropic" ? await callAnthropic(args) : await callResponsesProvider(args);
     return response.status(200).json(validateAssessment(extractJson(raw)));
   } catch (error) {
     const fallback = deterministicAssessment(description);

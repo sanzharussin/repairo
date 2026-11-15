@@ -15,7 +15,7 @@ A mobile-first, video-led home-skills product for US homeowners. The prototype d
 - Photo-based outcome verification interaction.
 - Contextual AI Tutor interaction in My Learn.
 - Fix Now with deterministic safety rules, Green/Amber/Red assessments and Safe Handoff.
-- Provider-neutral serverless AI endpoint for OpenAI, Anthropic or xAI.
+- Provider-neutral serverless AI endpoint with xAI Grok 4.7 selected for the judging build.
 
 ## Run locally
 
@@ -51,11 +51,11 @@ AI_MODEL=<selected vision-capable model>
 ANTHROPIC_API_KEY=<secret>
 ```
 
-xAI:
+xAI — selected configuration:
 
 ```text
 AI_PROVIDER=xai
-AI_MODEL=<selected vision-capable model>
+AI_MODEL=grok-4.7
 XAI_API_KEY=<secret>
 ```
 
