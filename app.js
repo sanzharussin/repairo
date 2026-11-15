@@ -85,118 +85,366 @@ function icon(name, className = "") {
   return `<svg class="${className}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || paths.spark}</svg>`;
 }
 
-const quizQuestions = [
+// Funnel: every answer must change something the user can see (plan, lesson,
+// savings estimate, copy). Sourced figures come from Repairo-Market-Research.pdf.
+const SOURCES = {
+  handyman: "Angi cost guide",
+  misjudge: "Thumbtack 2026 State of American Homes",
+  wish: "American Home Shield survey of 993 homeowners",
+};
+
+const TASKS = {
+  faucet: { title: "Leaky faucet", lesson: "leaky-faucet", e: "🚰" },
+  drain: { title: "Slow or clogged drain", lesson: "unclog-sink", e: "🌀" },
+  toilet: { title: "Running toilet", lesson: "running-toilet", e: "🚽" },
+  wall: { title: "Hole or dent in a wall", lesson: "repair-drywall", e: "🧱" },
+  paint: { title: "Painting or touch-ups", lesson: "paint-room", e: "🎨" },
+  caulk: { title: "Bathroom caulk", lesson: "caulk-bathtub", e: "🛁" },
+  mount: { title: "Mount a TV or shelf", lesson: null, e: "📺" },
+};
+
+const SPEND = {
+  under200: { title: "Under $200", mid: 150 },
+  "200to500": { title: "$200–500", mid: 350 },
+  "500to1500": { title: "$500–1.5k", mid: 1000 },
+  over1500: { title: "$1.5k+", mid: 2000 },
+  notsure: { title: "Not sure", mid: 410 },
+};
+
+const GAME = [
+  {
+    id: "g1",
+    text: "Your bathroom faucet drips when it’s closed. The shutoff valves under the sink turn easily.",
+    answer: "green",
+    why: "Low risk: the water can be shut off and the fix stays inside the fixture. A guided 5-minute lesson covers it.",
+  },
+  {
+    id: "g2",
+    text: "There’s a faint rotten-egg smell near the stove.",
+    answer: "red",
+    why: "Possible gas leak. Don’t switch anything on or off. Leave and call the gas utility or 911 from outside.",
+  },
+  {
+    id: "g3",
+    text: "A hairline wall crack you patched last year is back — and a little wider.",
+    answer: "amber",
+    why: "A crack that returns and widens can signal movement. Get it assessed before patching it again.",
+  },
+];
+
+const GAME_CHOICES = [
+  { value: "green", label: "I can fix it", e: "🟢", tint: "var(--color-success-soft)" },
+  { value: "amber", label: "Check first", e: "🟡", tint: "var(--color-warning-soft)" },
+  { value: "red", label: "Call a pro now", e: "🔴", tint: "var(--color-danger-soft)" },
+];
+
+const TINTS = ["var(--color-accent-soft)", "var(--color-success-soft)", "var(--color-warning-soft)", "var(--color-neutral-soft)"];
+
+const funnelSteps = [
+  {
+    id: "age",
+    type: "single",
+    hero: true,
+    layout: "g3",
+    title: "How old are you?",
+    description: "Take the 2-minute quiz. Get your Home Skills Score and a personal repair plan.",
+    options: [
+      { value: "18-24", title: "18–24" },
+      { value: "25-34", title: "25–34" },
+      { value: "35-44", title: "35–44" },
+      { value: "45-54", title: "45–54" },
+      { value: "55+", title: "55+" },
+    ],
+  },
+  {
+    id: "gender",
+    type: "single",
+    layout: "list",
+    title: "How do you identify?",
+    description: "Used only to personalize how your plan looks. Guidance and safety rules are identical for everyone.",
+    options: [
+      { value: "male", title: "Male", e: "🙋‍♂️" },
+      { value: "female", title: "Female", e: "🙋‍♀️" },
+      { value: "na", title: "Prefer not to say", e: "🙂" },
+    ],
+  },
+  {
+    id: "home",
+    type: "single",
+    layout: "g2",
+    title: "What’s your home situation?",
+    description: "Your plan only includes tasks that make sense where you live.",
+    options: [
+      { value: "house", title: "I own a house", e: "🏡" },
+      { value: "condo", title: "I own a condo or townhouse", e: "🏢" },
+      { value: "rent", title: "I rent", e: "🔑" },
+      { value: "buying", title: "I’m about to buy", e: "📝" },
+    ],
+    feedback: {
+      house: "Your plan covers the full house: plumbing, walls and seasonal upkeep.",
+      condo: "Your plan focuses on what’s inside your unit — the building’s systems stay with the HOA.",
+      rent: "Your plan sticks to renter-safe tasks and flags what is your landlord’s job.",
+      buying: "Good timing. Your plan adds what to learn in your first year as an owner.",
+    },
+  },
+  {
+    id: "homeAge",
+    type: "single",
+    layout: "g2",
+    title: "How old is your home?",
+    description: "Older homes need different upkeep. This shapes your maintenance checklist.",
+    options: [
+      { value: "new", title: "Less than 10 years", e: "🌱" },
+      { value: "mid", title: "10–30 years", e: "🏠" },
+      { value: "old", title: "30–50 years", e: "🕰️" },
+      { value: "vintage", title: "50+ years", e: "🏛️" },
+      { value: "unknown", title: "I’m not sure", e: "🤷" },
+    ],
+    feedback: {
+      new: "Newer homes still wear in. Your checklist focuses on prevention habits.",
+      mid: "Seals, caulk and fixtures start wearing out at this age. They’re on your checklist.",
+      old: "Your checklist adds shutoff valves, caulk and drains — common wear points in older homes.",
+      vintage: "Your checklist adds extra stop signs: older homes can hide outdated wiring or lead paint.",
+      unknown: "No problem. Your checklist starts with the basics that apply to every home.",
+    },
+  },
   {
     id: "primaryPain",
+    type: "single",
+    layout: "list",
     title: "What would make Repairo most valuable to you?",
-    description: "We’ll personalize your result around the outcome that matters most.",
+    description: "Pick the main one. Your results are framed around it.",
     options: [
-      { value: "save-money", title: "Spend less on simple repairs", subtitle: "Know which jobs you can safely handle yourself.", icon: "dollar" },
-      { value: "save-time", title: "Stop wasting time searching", subtitle: "Get the right lesson without comparing ten videos.", icon: "clock" },
-      { value: "confidence", title: "Become more capable at home", subtitle: "Build practical skills through a clear learning path.", icon: "target" },
-      { value: "maintenance", title: "Prevent expensive problems", subtitle: "Learn what to check before something fails.", icon: "shield" },
+      { value: "save-money", title: "Spend less on simple repairs", e: "💵" },
+      { value: "save-time", title: "Stop wasting time searching", e: "⏱️" },
+      { value: "confidence", title: "Feel capable in my own home", e: "💪" },
+      { value: "maintenance", title: "Prevent expensive problems", e: "🛡️" },
+      { value: "earn", title: "Maybe earn on the side someday", e: "✨" },
+    ],
+    feedback: {
+      "save-money": "We’ll show what your answers could be worth in money kept, not just skills learned.",
+      "save-time": "We’ll match each problem to one vetted lesson — no comparing ten videos.",
+      confidence: `You’re not alone: 92% of homeowners wish they knew how to repair more. (${SOURCES.wish})`,
+      maintenance: "Your plan adds a monthly 10-minute check so small issues get caught early.",
+      earn: "We start with your own home. Verified skills could later open simple paid gigs — never licensed work.",
+    },
+  },
+  { id: "method", type: "method" },
+  {
+    id: "paidFor",
+    type: "multi",
+    title: "What have you paid someone to fix in the last year?",
+    description: "Select all that apply — these become the first lessons in your plan.",
+    options: [
+      ...Object.entries(TASKS).map(([value, task]) => ({ value, title: task.title, e: task.e })),
+      { value: "none", title: "None of these", e: "🙅" },
     ],
   },
+  {
+    id: "spend",
+    type: "single",
+    layout: "chips",
+    title: "About how much did small repairs cost you last year?",
+    description: "Labor plus parts. Roughly is fine.",
+    options: Object.entries(SPEND).map(([value, item]) => ({ value, title: item.title })),
+    feedback: () => `A single handyman visit averages $410 in the US (${SOURCES.handyman}). Your savings estimate is in your results.`,
+  },
+  {
+    id: "barrier",
+    type: "single",
+    layout: "g2",
+    title: "What usually stops you from fixing it yourself?",
+    description: "Choose the biggest one.",
+    options: [
+      { value: "safety", title: "I don’t know if it’s safe", e: "😬" },
+      { value: "instructions", title: "Every video says something different", e: "📺" },
+      { value: "tools", title: "I don’t know which tools I need", e: "🧰" },
+      { value: "time", title: "Finding the answer takes too long", e: "⏳" },
+    ],
+    feedback: {
+      safety: `Every task starts with a Green / Amber / Red safety check that tells you when to stop. More than half of homeowners admit misjudging how serious a repair is. (${SOURCES.misjudge})`,
+      instructions: "One vetted video lesson per task, with checkpoints — so you don’t have to pick between conflicting tutorials.",
+      tools: "Every lesson lists the exact tools first, so you only buy what the job needs.",
+      time: "Fix Now takes your description and photo and points you to the right lesson — or to a pro.",
+    },
+  },
+  { id: "trust", type: "trust" },
   {
     id: "confidence",
+    type: "single",
+    layout: "cards",
     title: "How confident are you with basic home repairs?",
-    description: "Be honest — this changes how much guidance and verification we give you.",
+    description: "No judgment — this sets how much guidance you get.",
     options: [
-      { value: "none", title: "I usually call someone", subtitle: "Even for small issues.", icon: "user", points: 4 },
-      { value: "low", title: "I can follow a clear tutorial", subtitle: "But I’m not always sure it’s safe.", icon: "play", points: 10 },
-      { value: "medium", title: "I’ve completed a few repairs", subtitle: "I know the basics but still need guidance.", icon: "tools", points: 17 },
-      { value: "high", title: "I’m comfortable with common tasks", subtitle: "I want to become more systematic.", icon: "wrench", points: 24 },
-    ],
-  },
-  {
-    id: "recentSpend",
-    title: "How often have you paid for a small home task in the last year?",
-    description: "This helps us estimate where new skills can create the fastest value.",
-    options: [
-      { value: "never", title: "Never", subtitle: "I usually postpone it or try myself.", icon: "calendar", points: 4 },
-      { value: "once", title: "Once", subtitle: "One task needed outside help.", icon: "calendar", points: 8 },
-      { value: "few", title: "Two to four times", subtitle: "Small repairs are becoming a pattern.", icon: "calendar", points: 12 },
-      { value: "often", title: "Five or more times", subtitle: "I rely on professionals for most tasks.", icon: "calendar", points: 16 },
-    ],
-  },
-  {
-    id: "searchFriction",
-    title: "What usually stops you from doing a repair yourself?",
-    description: "Choose the biggest barrier, not every barrier.",
-    options: [
-      { value: "safety", title: "I don’t know if it’s safe", subtitle: "I’m afraid of making the problem worse.", icon: "shield" },
-      { value: "instructions", title: "Instructions are inconsistent", subtitle: "Every video seems to show a different method.", icon: "learn" },
-      { value: "tools", title: "I don’t know what tools I need", subtitle: "I want to prepare before I start.", icon: "tools" },
-      { value: "time", title: "Finding the answer takes too long", subtitle: "Calling someone feels faster.", icon: "clock" },
+      { value: "none", title: "I usually call someone", sub: "Even for small issues", points: 4 },
+      { value: "low", title: "I can follow a tutorial", sub: "Not always sure it’s safe", points: 10 },
+      { value: "medium", title: "I’ve done a few repairs", sub: "Still need guidance", points: 17 },
+      { value: "high", title: "I handle common tasks", sub: "I want more structure", points: 24 },
     ],
   },
   {
     id: "tools",
-    title: "Which tool setup best describes your home?",
-    description: "Your plan will start with tasks you can realistically complete.",
+    type: "single",
+    layout: "g2",
+    title: "What tools do you have at home?",
+    description: "Your first tasks will match what you already own.",
     options: [
-      { value: "none", title: "Almost no tools", subtitle: "Maybe a screwdriver and tape measure.", icon: "tools", points: 3 },
-      { value: "starter", title: "A basic household kit", subtitle: "Hammer, screwdrivers, pliers and a wrench.", icon: "tools", points: 9 },
-      { value: "drill", title: "Basic kit plus a drill", subtitle: "I can handle simple mounting work.", icon: "tools", points: 15 },
-      { value: "equipped", title: "A well-equipped toolbox", subtitle: "I own several task-specific tools.", icon: "tools", points: 21 },
+      { value: "none", title: "Almost nothing", e: "🫥", points: 3 },
+      { value: "starter", title: "A basic household kit", e: "🪛", points: 9 },
+      { value: "drill", title: "Basic kit plus a drill", e: "🔩", points: 15 },
+      { value: "equipped", title: "A well-equipped toolbox", e: "🧰", points: 21 },
     ],
   },
   {
-    id: "plumbing",
-    title: "How familiar are you with basic plumbing?",
-    description: "Think faucets, drains, toilets and water shutoff valves.",
-    options: [
-      { value: "none", title: "Completely new", subtitle: "I’m not sure where my shutoff valves are.", icon: "droplet", points: 2 },
-      { value: "watched", title: "I’ve watched tutorials", subtitle: "But haven’t completed much myself.", icon: "play", points: 7 },
-      { value: "simple", title: "I’ve completed a simple task", subtitle: "For example, a showerhead or drain stopper.", icon: "wrench", points: 13 },
-      { value: "confident", title: "I handle common plumbing tasks", subtitle: "I know my limits and shutoff points.", icon: "shield", points: 20 },
+    id: "skills",
+    type: "dual",
+    title: "How familiar are you with these areas?",
+    description: "This sets where your plan starts.",
+    rows: [
+      { id: "plumbing", label: "🚰 Plumbing", hint: "Faucets, drains, toilets, shutoffs" },
+      { id: "walls", label: "🧱 Walls & painting", hint: "Patching, caulk, paint" },
+    ],
+    levels: [
+      { value: "none", title: "New", points: 2 },
+      { value: "watched", title: "Watched videos", points: 7 },
+      { value: "simple", title: "Done a little", points: 13 },
+      { value: "confident", title: "Comfortable", points: 20 },
     ],
   },
   {
-    id: "walls",
-    title: "How familiar are you with walls and painting?",
-    description: "Think patching, preparation, caulking and applying a clean finish.",
+    id: "pace",
+    type: "single",
+    layout: "cards",
+    title: "How much time can you give it each week?",
+    description: "We’ll pace your plan and set your target date.",
     options: [
-      { value: "none", title: "Completely new", subtitle: "I don’t know which materials to choose.", icon: "paint", points: 2 },
-      { value: "watched", title: "I’ve watched someone do it", subtitle: "But I haven’t completed the full process.", icon: "play", points: 7 },
-      { value: "simple", title: "I’ve painted or patched before", subtitle: "The result was usable, not perfect.", icon: "paint", points: 13 },
-      { value: "confident", title: "I’m comfortable with the basics", subtitle: "I want better technique and consistency.", icon: "target", points: 20 },
+      { value: "15", title: "15 minutes", sub: "One short lesson", weeks: 8 },
+      { value: "30", title: "30 minutes", sub: "A lesson and a fix", weeks: 6 },
+      { value: "60", title: "An hour", sub: "A small project", weeks: 4 },
+      { value: "project", title: "When it breaks", sub: "Learn as problems appear", weeks: 8 },
     ],
   },
   {
-    id: "learningTime",
-    title: "How much time can you realistically invest each week?",
-    description: "Repairo will build a plan you can actually maintain.",
-    options: [
-      { value: "15", title: "About 15 minutes", subtitle: "One focused micro-lesson.", icon: "clock" },
-      { value: "30", title: "About 30 minutes", subtitle: "A lesson plus a short practice task.", icon: "clock" },
-      { value: "60", title: "About one hour", subtitle: "Two lessons or a small project.", icon: "clock" },
-      { value: "project", title: "I prefer project-based learning", subtitle: "I’ll make time when a real task appears.", icon: "target" },
-    ],
+    id: "game",
+    type: "game",
+    title: "Quick check: fix it or call a pro?",
+    description: "Three real situations. This is exactly the call Repairo helps you make.",
   },
   {
-    id: "learningStyle",
-    title: "How do you learn practical skills best?",
-    description: "This changes the balance between video, checklists and AI explanations.",
+    id: "shutoff",
+    type: "single",
+    layout: "list",
+    title: "Do you know where your home’s main water shutoff is?",
+    description: "It’s the first thing to reach in any leak.",
     options: [
-      { value: "video", title: "Short video first", subtitle: "Show me the full process visually.", icon: "play" },
-      { value: "steps", title: "Clear steps and checklists", subtitle: "I want a sequence I can follow beside the task.", icon: "check" },
-      { value: "explain", title: "Explanations and context", subtitle: "I need to understand why each step matters.", icon: "message" },
-      { value: "mixed", title: "A mix of all three", subtitle: "Video, steps and help when I get stuck.", icon: "spark" },
+      { value: "yes", title: "Yes, and I’ve used it", e: "✅" },
+      { value: "roughly", title: "Roughly, never used it", e: "🚰" },
+      { value: "no", title: "No idea", e: "❓" },
     ],
+    feedback: {
+      yes: "Great — that’s the most important thing to know in a leak. Your plan skips this basic.",
+      roughly: "Your plan starts with “Find and test your main shutoff” (4 min). It’s free for everyone — safety is never behind a paywall.",
+      no: "Your plan starts with “Find and test your main shutoff” (4 min). It’s free for everyone — safety is never behind a paywall.",
+    },
   },
-  {
-    id: "firstGoal",
-    title: "Which skill would feel most useful first?",
-    description: "Your first week will prioritize a fast, meaningful result.",
-    options: [
-      { value: "faucet", title: "Stop a small leak", subtitle: "Understand faucets, aerators and shutoff points.", icon: "droplet" },
-      { value: "drain", title: "Clear a slow drain", subtitle: "Start with safe, non-destructive methods.", icon: "wrench" },
-      { value: "drywall", title: "Patch and finish a wall", subtitle: "Turn visible damage into a clean surface.", icon: "paint" },
-      { value: "paint", title: "Paint a room properly", subtitle: "Prepare, prime and apply an even finish.", icon: "paint" },
-    ],
-  },
+  { id: "review", type: "review" },
+  { id: "loader", type: "loader" },
+  { id: "contact", type: "contact" },
 ];
+
+const FIRST_TASK_ORDER = ["faucet", "toilet", "drain", "wall", "caulk", "paint"];
+
+function answerOf(id) {
+  return state.answers[id];
+}
+
+function stepIndex(id) {
+  return funnelSteps.findIndex((step) => step.id === id);
+}
+
+function optionPoints(stepId, value) {
+  const step = funnelSteps.find((item) => item.id === stepId);
+  return step?.options?.find((option) => option.value === value)?.points || 0;
+}
+
+function calculateScore() {
+  const skills = funnelSteps.find((step) => step.id === "skills");
+  const levelPoints = (value) => skills.levels.find((level) => level.value === value)?.points || 0;
+  const total = optionPoints("confidence", answerOf("confidence")) + optionPoints("tools", answerOf("tools")) + levelPoints(answerOf("plumbing")) + levelPoints(answerOf("walls"));
+  const max = 24 + 21 + 20 + 20;
+  return Math.max(18, Math.min(88, Math.round((total / max) * 100)));
+}
+
+function selectedTasks() {
+  return (answerOf("paidFor") || []).filter((value) => value !== "none");
+}
+
+function firstTaskKey() {
+  if (state.firstTask && TASKS[state.firstTask]?.lesson) return state.firstTask;
+  const picked = selectedTasks();
+  return FIRST_TASK_ORDER.find((key) => picked.includes(key)) || "faucet";
+}
+
+function firstLesson() {
+  return lessons.find((lesson) => lesson.id === TASKS[firstTaskKey()].lesson) || lessons[0];
+}
+
+function needsShutoffLesson() {
+  return answerOf("shutoff") !== "yes";
+}
+
+function savingsEstimate() {
+  const spend = SPEND[answerOf("spend")] || SPEND.notsure;
+  const picked = selectedTasks();
+  const covered = picked.filter((key) => TASKS[key].lesson);
+  const ratio = picked.length ? covered.length / picked.length : 0.5;
+  return {
+    amount: Math.round((spend.mid * ratio) / 10) * 10,
+    spendMid: spend.mid,
+    covered: covered.length,
+    picked: picked.length,
+    assumed: !picked.length,
+  };
+}
+
+function planTarget(score) {
+  const weeks = funnelSteps.find((step) => step.id === "pace").options.find((option) => option.value === answerOf("pace"))?.weeks || 6;
+  const target = Math.min(92, score + 28);
+  const date = new Date(Date.now() + weeks * 7 * 86400000);
+  return { target, weeks, label: date.toLocaleDateString("en-US", { month: "short", day: "numeric" }) };
+}
+
+function skillType(score) {
+  if (score < 35) return { name: "Careful Starter", copy: "You’re starting from the basics — the right place to build safe habits." };
+  if (score < 60) return { name: "Cautious Fixer", copy: "You can follow a clear tutorial. What’s missing is knowing when a task is safe and done right." };
+  return { name: "Capable Maintainer", copy: "You have real experience. Your plan adds structure, verification and prevention." };
+}
+
+function displayName() {
+  return state.name?.trim() || "Jordan";
+}
+
+const DEMO_PROFILE = {
+  name: "Jordan",
+  email: "jordan@example.com",
+  answers: {
+    age: "25-34",
+    gender: "na",
+    home: "house",
+    homeAge: "mid",
+    primaryPain: "save-money",
+    paidFor: ["faucet", "toilet", "wall", "mount"],
+    spend: "500to1500",
+    barrier: "safety",
+    confidence: "low",
+    tools: "starter",
+    plumbing: "watched",
+    walls: "simple",
+    pace: "30",
+    game: { g1: "green", g2: "red", g3: "green" },
+    shutoff: "roughly",
+  },
+};
 
 const monthlyChecks = [
   { id: "under-sinks", title: "Check under sinks for slow leaks", time: "3 min" },
@@ -311,7 +559,7 @@ function toast(message) {
 }
 
 function brand() {
-  return `<a class="brand" href="#/"><span class="brand-mark">${icon("wrench")}</span><span>repairo</span></a>`;
+  return `<a class="brand" href="#/"><span class="brand-mark"><img src="./assets/mascot-icon.png" alt=""></span><span>Repairo</span></a>`;
 }
 
 function landing() {
@@ -428,144 +676,397 @@ function landing() {
     </div>`;
 }
 
-function quizView(index) {
-  const question = quizQuestions[index];
-  if (!question) return resultView();
-  const selected = state.answers[question.id];
-  const progress = ((index + 1) / quizQuestions.length) * 100;
+// ---- Funnel views: layout and motion from the previous Repairo funnel, content and logic from this product ----
+const BACK_SVG = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>`;
+const SHIELD_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg>`;
+const fmtUsd = (n) => "$" + Math.round(n).toLocaleString("en-US");
+
+function fxLogo() {
+  return `<a class="logo" href="#/"><img src="./assets/mascot-icon.png" width="34" height="34" alt="">Repairo</a>`;
+}
+
+// One page shell for every funnel screen: sticky header, progress, content, optional fixed CTA.
+function fxPage({ index = null, body, foot = "", top = false, back = true, right = "" }) {
+  const total = funnelSteps.length;
+  const counter = index !== null ? `<span><b>${index + 1}</b> / ${total}</span>` : "";
+  const showBack = back && index !== 0;
   return `
-    <div class="funnel-shell">
-      <header class="funnel-top">${brand()}<button class="icon-button" data-action="exit-quiz" aria-label="Close quiz">${icon("close")}</button></header>
-      <div class="funnel-progress"><span style="width:${progress}%"></span></div>
-      <main class="funnel-body">
-        <section class="quiz-card">
-          <div class="question-number">Question ${index + 1} of ${quizQuestions.length}</div>
-          <h1>${question.title}</h1>
-          <p>${question.description}</p>
-          <div class="option-list">
-            ${question.options.map((option) => `
-              <button class="option ${selected === option.value ? "selected" : ""}" data-action="select-option" data-question="${question.id}" data-value="${option.value}">
-                <span class="option-icon">${icon(option.icon)}</span>
-                <span><strong>${option.title}</strong><small>${option.subtitle}</small></span>
-                <span class="radio"></span>
-              </button>`).join("")}
-          </div>
-          <div class="quiz-actions">
-            <button class="button button-ghost" data-action="quiz-back" data-index="${index}" ${index === 0 ? "disabled" : ""}>${icon("back")} Back</button>
-            <button class="button button-primary" data-action="quiz-next" data-index="${index}" ${selected ? "" : "disabled"}>${index === quizQuestions.length - 1 ? "See my results" : "Continue"} ${icon("arrow")}</button>
-          </div>
-        </section>
-      </main>
+    <div class="fx">
+      <div class="hdr">
+        <div class="hin">
+          <div class="hl">${showBack ? `<button class="back" data-action="fx-back" aria-label="Back">${BACK_SVG}</button>` : `<span style="width:var(--size-icon-button)"></span>`}${counter}</div>
+          ${fxLogo()}
+          <div class="hr">${right}</div>
+        </div>
+        ${index !== null ? `<div class="bar"><i style="width:${((index + 1) / total) * 100}%"></i></div>` : ""}
+      </div>
+      <main class="wrap ${top ? "top" : ""} fade">${body}</main>
+      ${foot}
     </div>`;
 }
 
-function calculateScore() {
-  const scoredIds = ["confidence", "tools", "plumbing", "walls"];
-  let total = 0;
-  let max = 0;
-  scoredIds.forEach((id) => {
-    const question = quizQuestions.find((item) => item.id === id);
-    const option = question?.options.find((item) => item.value === state.answers[id]);
-    total += option?.points || 0;
-    max += Math.max(...(question?.options.map((item) => item.points || 0) || [1]));
-  });
-  return Math.max(18, Math.min(88, Math.round((total / max) * 100)));
+const fxCta = (label, { disabled = false, action = "quiz-next", index = "", route = "" } = {}) =>
+  `<div class="foot"><div class="in"><button class="btn" ${route ? `data-route="${route}"` : `data-action="${action}" data-index="${index}"`} ${disabled ? "disabled" : ""}>${label}</button></div></div>`;
+
+const fxQ = (title, sub) => `<h1 class="h">${title}</h1>${sub ? `<p class="sub">${sub}</p>` : ""}`;
+
+function fxFeedback(step) {
+  const value = answerOf(step.id);
+  if (!value || !step.feedback) return "";
+  const text = typeof step.feedback === "function" ? step.feedback(value) : step.feedback[value];
+  return text ? `<div class="fb">${escapeHtml(text)}</div>` : "";
 }
+
+function fxOption(step, option, n, index, auto) {
+  const selected = answerOf(step.id) === option.value;
+  const attrs = `data-action="select-option" data-question="${step.id}" data-value="${option.value}" data-auto="${auto}" data-index="${index}"`;
+  if (step.layout === "chips" || step.layout === "g3") return `<button class="opt chip ${selected ? "sel" : ""}" ${attrs}>${option.title}</button>`;
+  if (step.layout === "cards") return `<button class="opt col ${selected ? "sel" : ""}" ${attrs}><div class="t1" style="font-size:var(--font-size-body-lg)">${option.title}</div><div class="t2">${option.sub || ""}</div></button>`;
+  return `<button class="opt ${selected ? "sel" : ""}" ${attrs}>${option.e ? `<span class="ico" style="background:${TINTS[n % 4]}">${option.e}</span>` : ""}<span><div class="t1">${option.title}</div>${option.sub ? `<div class="t2">${option.sub}</div>` : ""}</span></button>`;
+}
+
+function fxSingle(step, index) {
+  const auto = !step.feedback;
+  const grid = { g2: "g2", g3: "g3", chips: "g3", cards: "g2 cards", list: "stack" }[step.layout] || "stack";
+  const hero = step.hero
+    ? `<div class="ecard cu">
+        <div class="emas"><img src="./assets/mascot.png" width="122" alt=""></div>
+        <div class="bubble">$410 → $0</div>
+        <div class="tag">HOME REPAIR, YOUR WAY</div>
+        <div class="etitle">Stop paying $400 for a quick fix.</div>
+        <div class="edesc">Start repairing your home by yourself.</div>
+      </div>`
+    : "";
+  const heading = step.hero
+    ? `<h2 class="h" style="font-size:var(--font-size-title-xs);margin:var(--space-6) 0 var(--space-6)">${step.title}</h2><p class="sub" style="margin-bottom:var(--space-18)">${step.description}</p>`
+    : fxQ(step.title, step.description);
+  const extra = step.hero
+    ? `<p class="src center" style="margin-top:var(--space-16)">A handyman visit averages $410 in the US · ${SOURCES.handyman}</p>
+       <p class="center" style="margin-top:var(--space-18)"><button class="fx-link" data-route="/demo">Jury demo: skip to a sample plan →</button> · <button class="fx-link" data-route="/about">How it works</button></p>`
+    : "";
+  return {
+    top: step.hero,
+    body: `${hero}${heading}<div class="${grid}">${step.options.map((option, n) => fxOption(step, option, n, index, auto)).join("")}</div>${fxFeedback(step)}${extra}`,
+    foot: auto ? "" : fxCta("Continue", { disabled: !answerOf(step.id), index }),
+  };
+}
+
+function fxMulti(step, index) {
+  const selected = answerOf(step.id) || [];
+  const picked = selectedTasks();
+  const covered = picked.filter((key) => TASKS[key].lesson).length;
+  const note = picked.length
+    ? `<div class="fb">${covered} of ${picked.length} ${picked.length === 1 ? "is" : "are"} covered by Repairo lessons today.${picked.includes("mount") ? " Mounting is on our roadmap." : ""}</div>`
+    : "";
+  return {
+    body: `${fxQ(step.title, step.description)}<div class="g2">${step.options.map((option, n) => `
+      <button class="opt ${selected.includes(option.value) ? "sel" : ""}" data-action="toggle-option" data-question="${step.id}" data-value="${option.value}">
+        <span class="ico" style="background:${TINTS[n % 4]}">${option.e}</span><div class="t1" style="padding-right:var(--space-18)">${option.title}</div><span class="chk">✓</span>
+      </button>`).join("")}</div>${note}`,
+    foot: fxCta("Continue", { disabled: !selected.length, index }),
+  };
+}
+
+function fxDual(step, index) {
+  const done = step.rows.every((row) => answerOf(row.id));
+  return {
+    body: `${fxQ(step.title, step.description)}${step.rows.map((row) => `
+      <div class="lab" style="margin-top:var(--space-22)">${row.label} <span style="color:var(--color-fg-faint);font-weight:400">· ${row.hint}</span></div>
+      <div class="g2">${step.levels.map((level) => `<button class="opt chip ${answerOf(row.id) === level.value ? "sel" : ""}" style="font-size:var(--font-size-body-sm);padding:var(--space-16) var(--space-8)" data-action="select-option" data-question="${row.id}" data-value="${level.value}" data-auto="false">${level.title}</button>`).join("")}</div>`).join("")}`,
+    foot: fxCta("Continue", { disabled: !done, index }),
+  };
+}
+
+function fxGame(step, index) {
+  const picks = answerOf("game") || {};
+  const current = GAME.find((item) => !picks[item.id]);
+  const answered = GAME.filter((item) => picks[item.id]);
+  const correct = answered.filter((item) => picks[item.id] === item.answer).length;
+  const last = answered.at(-1);
+  const labels = { green: "Green · DIY", amber: "Amber · check first", red: "Red · call a pro" };
+  const reveal = last && (!current || state.gameReveal === last.id)
+    ? `<div class="fb ${picks[last.id] === last.answer ? "" : "fb-warn"}"><b>${picks[last.id] === last.answer ? "Right call." : "Not quite."} ${labels[last.answer]}.</b><br>${last.why}</div>`
+    : "";
+  if (!current) {
+    return {
+      body: `${fxQ(step.title)}${reveal}
+        <div class="stat" style="margin-top:var(--space-16)"><div class="big" style="font-size:var(--font-size-display-sm)">${correct}/${GAME.length}</div><div><div style="font-size:var(--font-size-body-sm);line-height:1.45">Only 22% of homeowners feel very confident telling a cosmetic issue from an urgent one. Repairo makes this call with you every time.</div><div class="src">Source: ${SOURCES.misjudge}</div></div></div>`,
+      foot: fxCta("Continue", { index }),
+    };
+  }
+  if (reveal) return { body: `${fxQ(step.title)}${reveal}`, foot: fxCta("Next situation", { action: "game-next" }) };
+  return {
+    body: `${fxQ(step.title, step.description)}
+      <div class="stat" style="display:block;margin-bottom:var(--space-16)"><div class="src" style="margin:0 0 var(--space-8);letter-spacing:var(--letter-spacing-label);font-weight:700">SITUATION ${answered.length + 1} OF ${GAME.length}</div><div style="font-size:var(--font-size-body-lg);font-weight:600;line-height:var(--line-height-body)">${current.text}</div></div>
+      <div class="stack">${GAME_CHOICES.map((choice) => `<button class="opt" data-action="game-pick" data-game="${current.id}" data-value="${choice.value}"><span class="ico" style="background:${choice.tint}">${choice.e}</span><div class="t1">${choice.label}</div></button>`).join("")}</div>`,
+  };
+}
+
+function fxMethod(step, index) {
+  return {
+    body: `<h1 class="h" style="font-size:var(--font-size-title-lg);margin-bottom:var(--space-22)">Repairo works by the <span class="hl-c">check → learn → verify</span> method</h1>
+      <p class="body">Before you touch anything, Repairo <b>checks whether the task is safe</b> for DIY. Then it <b>teaches it with one vetted video lesson</b> — tools and stop signs first. After the fix, a <b>photo checklist verifies the result</b> and your skill profile remembers it.</p>
+      <div class="lab">Video lessons from official channels of:</div>
+      <div class="chips"><span>🧰 The Home Depot</span><span>🏠 This Old House</span></div>`,
+    foot: fxCta("Continue", { index }),
+  };
+}
+
+function fxTrust(step, index) {
+  return {
+    body: `
+      <div class="trow"><div class="badge" style="background:var(--color-success-soft);color:var(--color-success);font-size:var(--font-size-body)">G·A·R</div><p>A Green / Amber / Red safety check runs before every task</p></div>
+      <div class="trow"><div class="badge" style="background:var(--color-danger-soft);color:var(--color-danger);font-size:var(--font-size-body)">STOP</div><p>Tells you when it’s unsafe and which licensed pro to call — free, always</p></div>
+      <div class="trow" style="border:0"><div class="badge" style="background:var(--color-accent-soft);color:var(--color-accent)">✓</div><p>A photo checklist verifies each real fix before your score goes up</p></div>
+      <div class="lab center" style="color:var(--color-fg-faint);font-weight:400">Built on data from</div>
+      <div class="chips" style="justify-content:center"><span>Angi</span><span>Thumbtack</span><span>American Home Shield</span></div>`,
+    foot: fxCta("Continue", { index }),
+  };
+}
+
+function fxReview(step, index) {
+  const optionTitle = (id) => funnelSteps.find((item) => item.id === id)?.options?.find((option) => option.value === answerOf(id))?.title || "—";
+  const rows = [
+    ["primaryPain", "Goal", optionTitle("primaryPain")],
+    ["home", "Home", `${optionTitle("home")} · ${optionTitle("homeAge")}`],
+    ["confidence", "Starting point", optionTitle("confidence")],
+    ["barrier", "Main blocker", optionTitle("barrier")],
+    ["pace", "Weekly time", optionTitle("pace")],
+  ];
+  const coveredKeys = Object.keys(TASKS).filter((key) => TASKS[key].lesson);
+  return {
+    top: true,
+    body: `<h1 class="h center" style="font-size:var(--font-size-title-lg)">We already know what you need</h1>
+      <p class="sub center" style="margin:var(--space-8) 0 0">Check it. Tap “Change” if anything is off.</p>
+      <div class="scard">
+        ${rows.map(([id, label, value]) => `<div class="srow"><span>${label}</span><b>${escapeHtml(value)} <button class="fx-link" data-action="edit-step" data-step="${id}">Change</button></b></div>`).join("")}
+        <div class="srow" style="align-items:center"><span>First real fix</span><b><select class="fx-select" data-action-change="first-task">${coveredKeys.map((key) => `<option value="${key}" ${firstTaskKey() === key ? "selected" : ""}>${TASKS[key].title}</option>`).join("")}</select></b></div>
+        ${needsShutoffLesson() ? `<div class="srow"><span>Starts with</span><b>Main water shutoff · <span style="color:var(--color-success)">free</span></b></div>` : ""}
+      </div>
+      <div class="stat"><div class="big" style="font-size:var(--font-size-display-sm)">$410</div><div><div style="font-size:var(--font-size-body-sm);line-height:1.45">Average handyman visit in the US. Your plan targets the jobs you’ve been paying for.</div><div class="src">Source: ${SOURCES.handyman}</div></div></div>`,
+    foot: fxCta("Build my plan", { action: "finish-review" }),
+  };
+}
+
+function fxLoader(step, index) {
+  return {
+    body: `<div class="center" style="padding-top:2vh">
+      <svg class="ring" width="170" height="170" viewBox="0 0 170 170"><circle style="stroke:var(--color-edge-faint)" cx="85" cy="85" r="72" fill="none" stroke-width="12"/>
+      <circle style="stroke:var(--color-accent)" id="arc" cx="85" cy="85" r="72" fill="none" stroke-width="12" stroke-linecap="round" stroke-dasharray="452.4" stroke-dashoffset="452.4" transform="rotate(-90 85 85)"/>
+      <text style="fill:var(--color-fg)" id="pct" x="85" y="98" text-anchor="middle" font-family="Unbounded" font-weight="800" font-size="36">0%</text></svg>
+      <p id="lst" style="color:var(--color-fg-subtle);font-size:var(--font-size-lead)">Matching your first lessons…</p>
+      <div class="lstat"><div class="big" style="font-size:var(--font-size-display)">92%</div>
+      <p style="font-size:var(--font-size-body-lg);font-weight:600;margin-top:var(--space-4)">of homeowners wish they knew<br>how to repair more things at home</p>
+      <div class="src">${SOURCES.wish}</div></div></div>`,
+    after: () => runFxLoader(index),
+  };
+}
+
+let loaderToken = 0;
+function runFxLoader(index) {
+  const my = ++loaderToken;
+  const route = getRoute();
+  const msgs = ["Matching your first lessons…", "Checking safety boundaries…", "Estimating your savings…", "Building your home plan…"];
+  const t0 = performance.now();
+  const duration = 4200;
+  (function frame(t) {
+    if (my !== loaderToken || getRoute() !== route) return;
+    const p = Math.min(1, (t - t0) / duration);
+    const e = 1 - Math.pow(1 - p, 2);
+    const arc = document.getElementById("arc");
+    if (!arc) return;
+    arc.setAttribute("stroke-dashoffset", 452.4 * (1 - e));
+    document.getElementById("pct").textContent = Math.round(e * 100) + "%";
+    document.getElementById("lst").textContent = msgs[Math.min(3, Math.floor(p * 4))];
+    if (p < 1) requestAnimationFrame(frame);
+    else setTimeout(() => { if (my === loaderToken && getRoute() === route) goNextStep(index); }, 450);
+  })(t0);
+}
+
+function fxContact(step, index) {
+  return {
+    body: `${fxQ("Your plan is ready!", "Where should we save it?")}
+      <input class="inp" id="lead-name" autocomplete="given-name" placeholder="First name" value="${escapeHtml(state.name || "")}" style="margin-bottom:var(--space-12)">
+      <input class="inp" id="lead-email" type="email" autocomplete="email" placeholder="you@email.com" value="${escapeHtml(state.email || "")}">
+      <div class="note">${SHIELD_SVG}Prototype: nothing is sent or stored outside this browser.</div>
+      <button class="btn" data-action="save-contact" data-index="${index}">Show my plan</button>
+      <p class="small">By continuing you agree to the Terms and Privacy Policy.</p>`,
+  };
+}
+
+function stepView(index) {
+  const step = funnelSteps[index];
+  if (!step) return resultView();
+  const builder = { single: fxSingle, multi: fxMulti, dual: fxDual, game: fxGame, method: fxMethod, trust: fxTrust, review: fxReview, loader: fxLoader, contact: fxContact }[step.type];
+  const view = builder(step, index);
+  pendingAfter = view.after || null;
+  return fxPage({ index, body: view.body, foot: view.foot || "", top: view.top, right: index === 0 ? `<button class="fx-link" data-action="demo-dashboard">Sign in</button>` : "" });
+}
+let pendingAfter = null;
 
 function painCopy() {
   const copies = {
-    "save-money": {
-      label: "Your primary goal: spend less",
-      title: "You’re closer to handling common repairs than you think.",
-      body: "Your biggest opportunity is closing a few practical gaps that currently make simple tasks feel like paid-service jobs.",
-    },
-    "save-time": {
-      label: "Your primary goal: save time",
-      title: "The right answer should not require ten conflicting videos.",
-      body: "Your plan focuses on faster task recognition, trusted guidance and knowing when a professional is the better decision.",
-    },
-    confidence: {
-      label: "Your primary goal: build confidence",
-      title: "Confidence comes from completed tasks, not endless watching.",
-      body: "Your plan starts with low-risk wins and turns each verified outcome into a skill Repairo remembers.",
-    },
-    maintenance: {
-      label: "Your primary goal: prevent problems",
-      title: "A more capable homeowner notices issues earlier.",
-      body: "Your plan combines core household skills with simple maintenance habits that reduce preventable surprises.",
-    },
+    "save-money": "You’re closer to handling common repairs than you think.",
+    "save-time": "The right answer shouldn’t take ten conflicting videos.",
+    confidence: "Confidence comes from finished repairs, not endless watching.",
+    maintenance: "Catch the small things before they get expensive.",
+    earn: "First, master your own home. Then see where your skills can go.",
   };
-  return copies[state.primaryPain] || copies["save-money"];
+  return copies[answerOf("primaryPain")] || copies["save-money"];
+}
+
+function projectionChart(score, target, weeks) {
+  const y = (v) => 262 - (v / 100) * 210;
+  const y0 = y(score);
+  const y1 = y(target);
+  const ym = (y0 + y1) / 2 + 12;
+  return `<svg viewBox="0 0 520 300" width="100%" style="margin-top:var(--space-12)" role="img" aria-label="Projected Home Skills Score from ${score} to ${target}">
+    <defs><linearGradient id="lg" x1="0" x2="1"><stop style="stop-color:var(--color-fg-faint)" offset="0"/><stop style="stop-color:var(--color-accent)" offset=".55"/><stop style="stop-color:var(--color-success)" offset="1"/></linearGradient>
+    <linearGradient id="af" x1="0" x2="0" y1="0" y2="1"><stop style="stop-color:var(--color-accent)" offset="0" stop-opacity=".14"/><stop style="stop-color:var(--color-accent)" offset="1" stop-opacity="0"/></linearGradient></defs>
+    <text style="fill:var(--color-fg-subtle)" x="40" y="34" font-size="14" font-family="Inter">Home Skills Score</text>
+    ${[90, 150, 210].map((v) => `<line style="stroke:var(--color-edge-faint)" x1="40" x2="470" y1="${v}" y2="${v}"/>`).join("")}
+    <path d="M40 ${y0} C 150 ${y0}, 220 ${ym}, 290 ${ym - 8} S 420 ${y1 + 6}, 462 ${y1} L462 270 L40 270 Z" fill="url(#af)"/>
+    <path d="M40 ${y0} C 150 ${y0}, 220 ${ym}, 290 ${ym - 8} S 420 ${y1 + 6}, 462 ${y1}" fill="none" stroke="url(#lg)" stroke-width="5" stroke-linecap="round"/>
+    <circle style="fill:var(--color-bg);stroke:var(--color-fg-faint)" cx="40" cy="${y0}" r="8" stroke-width="4"/>
+    <circle style="fill:var(--color-bg);stroke:var(--color-accent)" cx="290" cy="${ym - 8}" r="8" stroke-width="4"/>
+    <circle style="fill:var(--color-accent)" cx="462" cy="${y1}" r="20" opacity=".12"/><circle style="fill:var(--color-bg);stroke:var(--color-success)" cx="462" cy="${y1}" r="10" stroke-width="5"/>
+    <rect style="fill:var(--color-accent)" x="414" y="${Math.max(4, y1 - 50)}" width="96" height="32" rx="16"/>
+    <text style="fill:var(--color-fg-on-accent)" x="462" y="${Math.max(4, y1 - 50) + 22}" text-anchor="middle" font-family="Unbounded" font-weight="700" font-size="15">${target}</text>
+    <text style="fill:var(--color-fg-subtle)" x="40" y="292" font-size="13" font-family="Inter" font-weight="600">Today · ${score}</text>
+    <text style="fill:var(--color-accent)" x="290" y="${ym + 26}" text-anchor="middle" font-size="13" font-family="Inter" font-weight="600">Week ${Math.ceil(weeks / 2)}</text>
+    <text style="fill:var(--color-success)" x="462" y="292" text-anchor="end" font-size="13" font-family="Inter" font-weight="600">Week ${weeks} · goal</text></svg>`;
 }
 
 function resultView() {
   const score = state.score || calculateScore();
-  const copy = painCopy();
-  return `
-    <div class="funnel-shell">
-      <header class="funnel-top">${brand()}<span class="badge badge-green">Assessment complete</span></header>
-      <main class="funnel-body" style="width:min(calc(100% - 36px),980px)">
-        <div class="page-header">
-          <div><div class="eyebrow">${copy.label}</div><h1>${copy.title}</h1><p>${copy.body}</p></div>
-        </div>
-        <div class="result-layout">
-          <section class="result-card">
-            <div class="card-kicker">Home Skills Score</div>
-            <div class="result-score"><div><strong>${score}</strong><small>out of 100</small></div></div>
-            <div class="badge badge-amber">Foundation level</div>
-            <p class="section-copy" style="margin-top:12px">You have enough foundation to start safely, but your real-world experience is still uneven.</p>
-          </section>
-          <section class="plan-card">
-            <div class="card-kicker">Your personalized first month</div>
-            <h2 style="font-size:30px;margin:9px 0">Build one useful skill at a time.</h2>
-            <ul class="plan-list">
-              <li class="plan-item"><span class="plan-number">1</span><span><strong>Know your safety boundaries</strong><small>Locate shutoff points and learn the stop signs that should end a DIY task.</small></span></li>
-              <li class="plan-item"><span class="plan-number">2</span><span><strong>Complete your first plumbing win</strong><small>Start with a relevant low-risk lesson based on your selected goal.</small></span></li>
-              <li class="plan-item"><span class="plan-number">3</span><span><strong>Verify a real outcome</strong><small>Apply the skill at home and update your profile with a completed task.</small></span></li>
-              <li class="plan-item"><span class="plan-number">4</span><span><strong>Add walls and painting fundamentals</strong><small>Build the second skill cluster without losing your plumbing progress.</small></span></li>
-            </ul>
-            <button class="button button-primary button-wide" style="margin-top:24px" data-action="view-paywall">Unlock my personalized plan ${icon("arrow")}</button>
-          </section>
-        </div>
-      </main>
-    </div>`;
+  const type = skillType(score);
+  const plan = planTarget(score);
+  const savings = savingsEstimate();
+  const name = escapeHtml(displayName());
+  return fxPage({
+    top: true,
+    body: `${fxQ(`${name}, your plan to keep <span class="hl-c">~${fmtUsd(savings.amount)}/yr</span> is ready!`, painCopy())}
+      <div class="stat"><div class="big" style="font-size:var(--font-size-number)">${score}</div><div><div style="font-size:var(--font-size-note);color:var(--color-fg-faint)">Home Skills Score · out of 100</div><div style="font-size:var(--font-size-body-lg);font-weight:600">${type.name}</div><div style="font-size:var(--font-size-meta);color:var(--color-fg-subtle);margin-top:var(--space-2)">${type.copy}</div></div></div>
+      ${projectionChart(score, plan.target, plan.weeks)}
+      <p class="src center">${score} → ${plan.target} by ${plan.label} if you follow your ${plan.weeks}-week plan and verify your fixes. A projection, not a guarantee.</p>
+      <p class="src center" style="margin-top:var(--space-10)">Savings estimate: you spend about ${fmtUsd(savings.spendMid)} a year on small jobs${savings.assumed ? ", and we assumed half are DIY-friendly" : `, and ${savings.covered} of the ${savings.picked} jobs you picked are covered by Repairo lessons`}.</p>`,
+    foot: fxCta("Continue", { route: "/timeline" }),
+  });
 }
 
-function paywallView() {
-  const plans = [
-    { id: "monthly", name: "1 month", price: "$14.99", monthly: "$14.99 billed monthly", saving: "Flexible start" },
-    { id: "quarterly", name: "3 months", price: "$34.99", monthly: "$11.66 per month", saving: "Save 22%" },
-    { id: "annual", name: "12 months", price: "$89.99", monthly: "$7.50 per month", saving: "Save 50%", featured: true },
+function timelineView() {
+  const score = state.score || calculateScore();
+  const plan = planTarget(score);
+  const lesson = firstLesson();
+  const otherArea = lesson.module === "plumbing" ? "Walls & painting basics: patch, caulk and touch up." : "Plumbing basics: shutoffs, drains and toilets.";
+  const homeAge = answerOf("homeAge");
+  const later = answerOf("primaryPain") === "earn"
+    ? "Optional: see whether simple paid gigs fit your verified skills. Never licensed work."
+    : homeAge === "old" || homeAge === "vintage"
+      ? "Home on autopilot: seasonal checks on shutoffs, caulk and drains."
+      : "Home on autopilot: seasonal checks before things break.";
+  const items = [
+    ["var(--color-warning)", "Day 1", needsShutoffLesson() ? "Find and test your main water shutoff — 4 minutes, free for everyone." : `Watch “${lesson.title}” (${lesson.duration}).`],
+    ["var(--color-fg)", "Week 1", `Do your first real fix: ${lesson.title.toLowerCase()}. A photo checklist verifies it.`],
+    ["var(--color-success)", "Weeks 2–3", otherArea],
+    ["var(--color-accent)", `Week ${plan.weeks}`, `Home Skills Score ${score} → ${plan.target}. Your monthly home checklist starts.`],
+    ["var(--color-danger)", "3 months", later],
   ];
-  return `
-    <div class="funnel-shell">
-      <header class="funnel-top">${brand()}<span class="badge">Secure demo checkout</span></header>
-      <main class="funnel-body" style="width:min(calc(100% - 36px),920px)">
-        <section class="quiz-card">
-          <div class="eyebrow">One membership. Two ways to be ready.</div>
-          <h1>Learn over time. Fix what appears.</h1>
-          <p>Every plan includes My Learn, Fix Now, AI guidance, both learning modules and skill verification.</p>
-          <div class="pricing-grid">
-            ${plans.map((plan) => `
-              <button class="price-card ${plan.featured ? "featured" : ""} ${state.selectedPlan === plan.id ? "selected" : ""}" data-action="select-plan" data-plan="${plan.id}">
-                ${plan.featured ? '<span class="best-value">Best value</span>' : ""}
-                <h3>${plan.name}</h3>
-                <div class="price">${plan.price}</div>
-                <div class="price-monthly">${plan.monthly}</div>
-                <span class="price-saving">${plan.saving}</span>
-              </button>`).join("")}
-          </div>
-          <ul class="check-list" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:24px">
-            <li class="check-item"><span class="check-icon">${icon("check")}</span><span><strong>Personalized skill plan</strong></span></li>
-            <li class="check-item"><span class="check-icon">${icon("check")}</span><span><strong>Fix Now decision support</strong></span></li>
-            <li class="check-item"><span class="check-icon">${icon("check")}</span><span><strong>30+ curated video lessons</strong></span></li>
-            <li class="check-item"><span class="check-icon">${icon("check")}</span><span><strong>Verified progress tracking</strong></span></li>
-          </ul>
-          <button class="button button-accent button-wide" data-action="activate-demo">Continue with demo access ${icon("arrow")}</button>
-          <p class="helper" style="text-align:center;margin-top:12px">No payment is collected in this Business Cup prototype.</p>
-        </section>
-      </main>
-    </div>`;
+  return fxPage({
+    top: true,
+    body: `${fxQ("What you can expect")}<div class="tl" style="margin-top:var(--space-22)">${items.map(([dot, title, text]) => `<div class="ti" style="--timeline-dot:${dot}"><h4>${title}</h4><p>${escapeHtml(text)}</p></div>`).join("")}</div>`,
+    foot: fxCta("Continue", { route: "/includes" }),
+  });
+}
+
+const GUARANTEE = `<div class="guar"><span style="font-size:var(--font-size-title-sm)">🛡️</span><div><h4>30-day money-back guarantee</h4><p>If you don’t complete a single fix in your first 30 days, we’ll refund your first payment in full.</p></div></div>`;
+
+function includesView() {
+  const homeWord = { house: "house", condo: "condo", rent: "rental", buying: "new home" }[answerOf("home")] || "home";
+  return fxPage({
+    top: true,
+    body: `${fxQ("Your plan includes:")}<div style="margin-top:var(--space-24)">
+      <div class="inc"><span class="ico">🎬</span><div><h4>My Learn</h4><p>Your personal path of vetted video lessons, quick quizzes and verified progress — starting with ${escapeHtml(firstLesson().title.toLowerCase())}.</p></div></div>
+      <div class="inc"><span class="ico" style="background:var(--color-success-soft)">🛠️</span><div><h4>Fix Now</h4><p>Describe a problem and add a photo. Repairo answers Green, Amber or Red — and opens the right lesson or names the pro to call.</p></div></div>
+      <div class="inc"><span class="ico" style="background:var(--color-warning-soft)">📅</span><div><h4>Monthly home checklist</h4><p>A 10-minute check for your ${homeWord}, so small issues don’t become expensive repairs.</p></div></div>
+      <div class="inc"><span class="ico" style="background:var(--color-neutral-soft)">🛡️</span><div><h4>Always free: safety</h4><p>Stop signs, which professional to call, and the main water shutoff lesson are never behind a paywall.</p></div></div>
+      ${GUARANTEE}</div>`,
+    foot: fxCta("Continue", { route: "/commit" }),
+  });
+}
+
+function commitView() {
+  const lesson = firstLesson();
+  const options = [["today", "Today", "⚡"], ["weekend", "This weekend", "📅"], ["later", "Not sure yet", "⏳"]];
+  return fxPage({
+    body: `${fxQ("When will you do your first real fix?", `${escapeHtml(displayName())}, your first task is “${lesson.title}”. Pick a day and we’ll build it into your plan.`)}
+      <div class="stack">${options.map(([value, title, e], n) => `<button class="opt ${state.commitDay === value ? "sel" : ""}" data-action="commit-day" data-value="${value}"><span class="ico" style="background:${TINTS[n % 4]}">${e}</span><div class="t1">${title}</div></button>`).join("")}</div>`,
+  });
+}
+
+const PLANS = [
+  { id: "monthly", name: "1 MONTH", price: "$14.99", per: "$14.99", terms: "Today: $14.99. Renews at $14.99 every month until you cancel." },
+  { id: "quarterly", name: "3 MONTHS", price: "$34.99", per: "$11.66", terms: "Today: $34.99 for 3 months. Renews at $34.99 every 3 months until you cancel." },
+  { id: "annual", name: "12 MONTHS", price: "$89.99", per: "$7.50", terms: "Today: $89.99 for 12 months. Renews at $89.99 every 12 months until you cancel.", rec: true },
+];
+
+function paywallView() {
+  const score = state.score || calculateScore();
+  const plan = planTarget(score);
+  const savings = savingsEstimate();
+  const lesson = firstLesson();
+  const selected = PLANS.find((item) => item.id === state.selectedPlan) || PLANS[2];
+  const commit = { today: "today", weekend: "this weekend", later: "when you’re ready" }[state.commitDay] || "this week";
+  const goalTitle = funnelSteps.find((s) => s.id === "primaryPain").options.find((o) => o.value === answerOf("primaryPain"))?.title || "Spend less on simple repairs";
+  const homeTitle = funnelSteps.find((s) => s.id === "home").options.find((o) => o.value === answerOf("home"))?.title || "Home";
+  const skills = selectedTasks().filter((key) => TASKS[key].lesson).map((key) => `<span>✓ ${TASKS[key].title}</span>`).join("") || `<span>✓ ${lesson.title}</span>`;
+  return fxPage({
+    top: true,
+    body: `<div class="center"><div class="kick">🧰 One membership <em>My Learn + Fix Now</em></div>
+      <h1 class="h" style="font-size:var(--font-size-title-lg)">${escapeHtml(displayName())}’s home plan is ready!</h1>
+      <div class="pillc">First fix ${commit}: ${lesson.title}</div>
+      <div class="goals"><div><small>Your goal</small><b>${goalTitle}</b></div><div><small>Your first task</small><b>${lesson.title}</b></div></div>
+      <h2 class="h" style="font-size:var(--font-size-title-xs);margin-bottom:var(--space-6)">Your results with Repairo:</h2>
+      <div class="report"><div class="stamp">by ${plan.label}</div><div class="rt">HOME SKILLS REPORT</div>
+        <div class="rr"><span>Home</span><b>${homeTitle}</b></div>
+        <div class="rr"><span>Home Skills Score</span><b>${score} → <span class="hl-c">${plan.target}</span></b></div>
+        <div class="rr"><span>Pace</span><b>${plan.weeks}-week plan</b></div>
+        <div class="skills">${skills}</div>
+        <div class="save"><div><div style="font-size:var(--font-size-caption);color:var(--color-fg-subtle)">Estimated to keep</div><div class="big">~${fmtUsd(savings.amount)}<small style="font-family:Inter;font-size:var(--font-size-note);font-weight:500;color:var(--color-fg-subtle)"> /yr</small></div></div><div style="font-size:var(--font-size-caption);color:var(--color-fg-faint);text-align:right">estimate from<br>your answers</div></div>
+      </div></div>
+      <div id="plans" class="sec" style="margin-top:var(--space-34)"><h2>Choose your plan</h2>
+        <div class="plans">${PLANS.map((item) => `<button class="plan ${selected.id === item.id ? "sel" : ""}" data-action="select-plan" data-plan="${item.id}">${item.rec ? '<div class="rec">BEST VALUE</div>' : ""}<div class="pt">${item.name}</div><div class="pp">${item.price}</div><div class="pd">${item.per}<small> /mo</small></div></button>`).join("")}</div>
+        <div class="cmp">🏷️ One average handyman visit ($410, ${SOURCES.handyman}) costs more than a full year of Repairo.</div>
+        <div class="fb" style="margin:0 0 var(--space-14)"><b>${selected.terms}</b> Cancel anytime in your account.</div>
+        <button class="btn" data-action="activate-demo">Start my plan</button>
+        <p class="small">Prototype: no payment is collected.</p></div>
+      <div class="sec">${GUARANTEE}</div>
+      <div class="sec"><h2>How it works</h2><div class="how">
+        <div><i>1</i>Describe a problem or open your next lesson</div>
+        <div><i>2</i>Repairo checks whether it’s safe for DIY</div>
+        <div><i>3</i>Follow one vetted video lesson, tools first</div>
+        <div><i>4</i>Verify the fix with a photo checklist</div></div></div>
+      <div class="sec"><h2>Questions</h2>
+        <details><summary>YouTube is free. Why pay?</summary><p>Videos show how. Repairo tells you whether you should, picks one vetted lesson for your exact situation, and checks that the fix was done right.</p></details>
+        <details><summary>What if a repair isn’t safe for me?</summary><p>Repairo says so and tells you which professional to call. That guidance is free, with or without a membership.</p></details>
+        <details><summary>Do I need special tools?</summary><p>Every lesson lists the exact tools first. ${answerOf("tools") === "none" ? "You said you have almost none — your first lessons start with a short starter list." : "Your first lessons use what you already own."}</p></details>
+        <details><summary>Can I cancel?</summary><p>Yes, anytime in your account. You keep access until the end of the period you paid for.</p></details></div>`,
+    foot: `<div class="foot"><div class="in"><button class="btn" data-action="activate-demo">Start my plan · ${selected.price}</button></div></div>`,
+  });
+}
+
+function welcomeView() {
+  const lesson = firstLesson();
+  const e = TASKS[firstTaskKey()]?.e || "🛠️";
+  return fxPage({
+    back: false,
+    body: `<div class="center" style="padding-top:2vh"><img src="./assets/mascot-icon.png" width="128" height="128" alt="" style="filter:var(--shadow-mascot-large)">
+      <div class="demo" style="margin-top:var(--space-18)">DEMO CHECKOUT — NO PAYMENT TAKEN</div>
+      <h1 class="h" style="font-size:var(--font-size-display-sm)">You’re in! 🎉</h1><p class="sub">Your first fix is waiting, ${escapeHtml(displayName())}.</p>
+      <div class="stat" style="text-align:left;margin-bottom:var(--space-22)"><span class="ico" style="flex-basis:var(--size-icon-tile-xl);height:var(--size-icon-tile-xl);font-size:var(--font-size-title-lg)">${e}</span><div><div style="font-size:var(--font-size-note);color:var(--color-fg-faint)">Lesson 1 · ${lesson.duration}</div><div style="font-size:var(--font-size-body-lg);font-weight:600">${lesson.title}</div><div style="font-size:var(--font-size-meta);color:var(--color-fg-subtle);margin-top:var(--space-2)">Safety check on · verify with a photo</div></div></div>
+      <button class="btn" data-route="/lesson/${lesson.id}">Start lesson 1</button>
+      <p class="small" style="margin-top:var(--space-18)"><button class="fx-link" data-route="/dashboard">Go to my dashboard</button></p></div>`,
+  });
 }
 
 function sidebar(active) {
@@ -583,7 +1084,7 @@ function sidebar(active) {
         ${items.map(([id, iconName, label, route]) => `<button class="sidebar-item ${active === id ? "active" : ""}" data-route="${route}">${icon(iconName)}<span>${label}</span></button>`).join("")}
       </nav>
       <div class="sidebar-spacer"></div>
-      <div class="profile-mini"><div class="avatar">JD</div><div><strong>Jordan Davis</strong><small>Foundation level</small></div></div>
+      <div class="profile-mini"><div class="avatar">${escapeHtml(displayName().charAt(0).toUpperCase())}</div><div><strong>${escapeHtml(displayName())}</strong><small>${skillType(state.score || 42).name}</small></div></div>
     </aside>`;
 }
 
@@ -610,7 +1111,7 @@ function dashboardView() {
   const nextLesson = lessons.find((lesson) => !state.completedLessons.includes(lesson.id)) || lessons[0];
   const content = `
     <div class="page-header">
-      <div><div class="eyebrow">Your home skill system</div><h1>Good morning, Jordan.</h1><p>One useful action this week is enough to keep your progress moving.</p></div>
+      <div><div class="eyebrow">Your home skill system</div><h1>Good morning, ${escapeHtml(displayName())}.</h1><p>One useful action this week is enough to keep your progress moving.</p></div>
       <span class="badge badge-green">${state.subscribed ? "Member" : "Demo access"}</span>
     </div>
 
@@ -987,49 +1488,119 @@ function analyzeLocally(description) {
   };
 }
 
+let lastRoute = null;
+
 function render() {
   const route = getRoute();
-  if (route === "/") app.innerHTML = landing();
-  else if (route.startsWith("/quiz/")) app.innerHTML = quizView(Number(route.split("/").pop()) || 0);
+  if (route === "/demo") {
+    updateState({ ...DEMO_PROFILE, answers: { ...DEMO_PROFILE.answers }, firstTask: null, gameReveal: null, score: null, commitDay: null, editingFromReview: false, selectedPlan: "annual" });
+    updateState({ score: calculateScore() });
+    location.replace(`#/quiz/${stepIndex("review")}`);
+    return;
+  }
+  pendingAfter = null;
+  if (route === "/") app.innerHTML = stepView(0);
+  else if (route === "/about") app.innerHTML = landing();
+  else if (route.startsWith("/quiz/")) app.innerHTML = stepView(Number(route.split("/").pop()) || 0);
   else if (route === "/result") app.innerHTML = resultView();
+  else if (route === "/timeline") app.innerHTML = timelineView();
+  else if (route === "/includes") app.innerHTML = includesView();
+  else if (route === "/commit") app.innerHTML = commitView();
   else if (route === "/paywall") app.innerHTML = paywallView();
+  else if (route === "/welcome") app.innerHTML = welcomeView();
   else if (route === "/dashboard") app.innerHTML = dashboardView();
   else if (route.startsWith("/module/")) app.innerHTML = moduleView(route.split("/").pop());
   else if (route.startsWith("/lesson/")) app.innerHTML = lessonView(route.split("/").pop());
   else if (route === "/fix-now") app.innerHTML = fixNowView();
   else if (route === "/diagnosis/loading") app.innerHTML = diagnosisLoadingView();
   else if (route === "/diagnosis") app.innerHTML = diagnosisView();
-  else app.innerHTML = landing();
-  window.scrollTo(0, 0);
+  else app.innerHTML = stepView(0);
+  // Same-screen re-renders (selecting an answer) keep scroll position and skip the enter animation.
+  if (route === lastRoute) document.querySelector(".fx main.fade")?.classList.remove("fade");
+  else window.scrollTo({ top: 0, behavior: "instant" });
+  lastRoute = route;
   bindEvents();
+  if (pendingAfter) {
+    const after = pendingAfter;
+    pendingAfter = null;
+    after();
+  }
+}
+
+function goNextStep(index) {
+  const reviewIndex = stepIndex("review");
+  if (state.editingFromReview && index < reviewIndex) {
+    navigate(`/quiz/${reviewIndex}`);
+    return;
+  }
+  if (index < funnelSteps.length - 1) navigate(`/quiz/${index + 1}`);
+  else navigate("/result");
 }
 
 function bindEvents() {
+  document.querySelector('[data-action-change="first-task"]')?.addEventListener("change", (event) => {
+    updateState({ firstTask: event.target.value });
+    render();
+  });
   document.querySelectorAll("[data-route]").forEach((element) => element.addEventListener("click", () => navigate(element.dataset.route)));
   document.querySelectorAll("[data-action]").forEach((element) => {
     element.addEventListener("click", async () => {
       const action = element.dataset.action;
-      if (action === "start-quiz") navigate("/quiz/0");
+      if (action === "start-quiz") navigate("/");
       if (action === "demo-dashboard") {
         updateState({ subscribed: true });
         navigate("/dashboard");
       }
-      if (action === "exit-quiz") navigate("/");
       if (action === "select-option") {
         const answers = { ...state.answers, [element.dataset.question]: element.dataset.value };
-        updateState({ answers });
+        updateState({ answers, score: null });
+        if (element.dataset.auto === "true") {
+          render();
+          const from = getRoute();
+          setTimeout(() => { if (getRoute() === from) goNextStep(Number(element.dataset.index)); }, 260);
+        } else render();
+      }
+      if (action === "toggle-option") {
+        const value = element.dataset.value;
+        const current = state.answers[element.dataset.question] || [];
+        let next = current.includes(value) ? current.filter((item) => item !== value) : [...current.filter((item) => item !== "none"), value];
+        if (value === "none" && !current.includes("none")) next = ["none"];
+        updateState({ answers: { ...state.answers, [element.dataset.question]: next }, firstTask: null });
         render();
       }
-      if (action === "quiz-back") navigate(`/quiz/${Math.max(0, Number(element.dataset.index) - 1)}`);
-      if (action === "quiz-next") {
+      if (action === "quiz-back") {
         const index = Number(element.dataset.index);
-        if (index < quizQuestions.length - 1) navigate(`/quiz/${index + 1}`);
-        else {
-          const primaryPain = state.answers.primaryPain || "save-money";
-          const score = calculateScore();
-          updateState({ primaryPain, score });
-          navigate("/result");
-        }
+        navigate(index <= 0 ? "/" : `/quiz/${index - 1}`);
+      }
+      if (action === "quiz-next") goNextStep(Number(element.dataset.index));
+      if (action === "game-pick") {
+        updateState({ answers: { ...state.answers, game: { ...(state.answers.game || {}), [element.dataset.game]: element.dataset.value } }, gameReveal: element.dataset.game });
+        render();
+      }
+      if (action === "game-next") {
+        updateState({ gameReveal: null });
+        render();
+      }
+      if (action === "save-contact") {
+        const name = document.querySelector("#lead-name")?.value.trim() || "";
+        const email = document.querySelector("#lead-email")?.value.trim() || "";
+        if (!name) return toast("Add your first name to personalize your plan.");
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return toast("Enter a valid email to save your plan.");
+        updateState({ name, email });
+        goNextStep(Number(element.dataset.index));
+      }
+      if (action === "edit-step") {
+        updateState({ editingFromReview: true });
+        navigate(`/quiz/${stepIndex(element.dataset.step)}`);
+      }
+      if (action === "finish-review") {
+        updateState({ score: calculateScore(), primaryPain: state.answers.primaryPain || "save-money", editingFromReview: false });
+        goNextStep(stepIndex("review"));
+      }
+      if (action === "fx-back") history.back();
+      if (action === "commit-day") {
+        updateState({ commitDay: element.dataset.value });
+        navigate("/paywall");
       }
       if (action === "view-paywall") navigate("/paywall");
       if (action === "select-plan") {
@@ -1038,7 +1609,7 @@ function bindEvents() {
       }
       if (action === "activate-demo") {
         updateState({ subscribed: true });
-        navigate("/dashboard");
+        navigate("/welcome");
       }
       if (action === "toggle-maintenance") {
         const taskId = element.dataset.maintenance;
