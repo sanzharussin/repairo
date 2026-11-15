@@ -107,7 +107,10 @@ async function callResponsesProvider({ provider, apiKey, model, description, loc
       ],
     }),
   });
-  if (!response.ok) throw new Error(`${provider} returned ${response.status}`);
+  if (!response.ok) {
+    const errorBody = (await response.text()).replace(/\s+/g, " ").slice(0, 320);
+    throw new Error(`${provider} returned ${response.status}: ${errorBody}`);
+  }
   const payload = await response.json();
   return payload.output
     ?.flatMap((item) => item.content || [])
