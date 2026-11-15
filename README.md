@@ -1,5 +1,7 @@
 # Repairo — Business Cup prototype
 
+For a complete product and engineering handoff, read [`CLAUDE_HANDOFF.md`](./CLAUDE_HANDOFF.md) first.
+
 A mobile-first, video-led home-skills product for US homeowners. The prototype demonstrates the complete value loop:
 
 `Quiz → Primary Pain → Home Skills Score → Personalized Plan → Paywall → My Learn / Fix Now → Verified Outcome → Skill Progress`
