@@ -1,10 +1,19 @@
-# Repairo — Business Cup prototype
+# Repairo — AI home-repair learning app
 
-For a complete product and engineering handoff, read [`CLAUDE_HANDOFF.md`](./CLAUDE_HANDOFF.md) first.
+**Live demo:** https://repairo-inky.vercel.app
 
-A mobile-first, video-led home-skills product for US homeowners. The prototype demonstrates the complete value loop:
+Repairo helps homeowners decide between a safe DIY fix and calling a professional, then teaches practical home skills through short video lessons and verified real-world repairs.
 
-`Quiz → Primary Pain → Home Skills Score → Personalized Plan → Paywall → My Learn / Fix Now → Verified Outcome → Skill Progress`
+Built **solo in 24 hours** for **Business Cup 2.0** (product challenge, November 2026).
+
+**Stack:** vanilla JavaScript, HTML/CSS, Vercel Serverless Functions, xAI Grok API (provider-agnostic: OpenAI / Anthropic / xAI)
+
+## Highlights
+
+- **Full product loop in one day:** onboarding quiz → personalized Home Skills Score → paywall → video lessons → photo-based repair verification.
+- **Two-layer AI safety gate:** deterministic hazard rules (gas, electrical, structural, flooding) run *before* the model call; model output is schema-validated and can never override a hard "stop and call a pro" result.
+- **Provider-agnostic AI endpoint:** switch between OpenAI, Anthropic and xAI with environment variables; API keys stay server-side; graceful fallback when the provider is unavailable.
+- **No build step:** static front end plus one serverless function, deployable to Vercel in one click.
 
 ## What works
 
