@@ -4,13 +4,13 @@
 
 Repairo helps homeowners decide between a safe DIY fix and calling a professional, then teaches practical home skills through short video lessons and verified real-world repairs.
 
-Built **solo in 24 hours** for **Business Cup 2.0** (product challenge, November 2026).
+Built solo for **Business Cup 2.0**, a product challenge presented by **Zimran** (November 2026).
 
 **Stack:** vanilla JavaScript, HTML/CSS, Vercel Serverless Functions, xAI Grok API (provider-agnostic: OpenAI / Anthropic / xAI)
 
 ## Highlights
 
-- **Full product loop in one day:** onboarding quiz → personalized Home Skills Score → paywall → video lessons → photo-based repair verification.
+- **Full product loop:** onboarding quiz → personalized Home Skills Score → paywall → video lessons → photo-based repair verification.
 - **Two-layer AI safety gate:** deterministic hazard rules (gas, electrical, structural, flooding) run *before* the model call; model output is schema-validated and can never override a hard "stop and call a pro" result.
 - **Provider-agnostic AI endpoint:** switch between OpenAI, Anthropic and xAI with environment variables; API keys stay server-side; graceful fallback when the provider is unavailable.
 - **No build step:** static front end plus one serverless function, deployable to Vercel in one click.
