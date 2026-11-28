@@ -4,7 +4,7 @@
 
 Repairo helps homeowners decide between a safe DIY fix and calling a professional, then teaches practical home skills through short video lessons and verified real-world repairs.
 
-Built solo for **Business Cup 2.0**, a product challenge presented by **Zimran** (November 2026).
+Built solo for a product challenge presented by **Zimran** in November 2026.
 
 **Stack:** vanilla JavaScript, HTML/CSS, Vercel Serverless Functions, xAI Grok API (provider-agnostic: OpenAI / Anthropic / xAI)
 
