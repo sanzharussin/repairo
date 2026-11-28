@@ -670,7 +670,7 @@ function landing() {
       <footer class="footer">
         <div class="container footer-inner">
           ${brand()}
-          <div class="footer-note">Business Cup prototype. Educational guidance is not a substitute for a licensed professional or an in-person safety inspection.</div>
+          <div class="footer-note">Prototype. Educational guidance is not a substitute for a licensed professional or an in-person safety inspection.</div>
         </div>
       </footer>
     </div>`;
