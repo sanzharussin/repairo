@@ -26,7 +26,7 @@ Built solo for a product challenge presented by **Zimran** in November 2026.
 - Photo-based outcome verification interaction.
 - Contextual AI Tutor interaction in My Learn.
 - Fix Now with deterministic safety rules, Green/Amber/Red assessments and Safe Handoff.
-- Provider-neutral serverless AI endpoint with xAI Grok 4.7 selected for the judging build.
+- Provider-neutral serverless AI endpoint (xAI Grok 4.7 in the current deployment).
 
 ## Run locally
 
@@ -40,7 +40,7 @@ Then open `http://127.0.0.1:4173`. A basic static server will not execute the `/
 
 ## Deploy to Vercel
 
-The repository has no build step. Import this directory as a new Vercel project or deploy it with the Vercel CLI. Keep the previous Repairo deployment online until the new production URL has passed the final demo check.
+The repository has no build step. Import this directory as a new Vercel project or deploy it with the Vercel CLI.
 
 ### AI environment variables
 
@@ -70,7 +70,7 @@ AI_MODEL=grok-4.7
 XAI_API_KEY=<secret>
 ```
 
-If these variables are absent or the provider is temporarily unavailable, the API returns a clearly limited deterministic assessment rather than failing the demo.
+If these variables are absent or the provider is temporarily unavailable, the API returns a clearly limited deterministic assessment rather than failing.
 
 ## Safety architecture
 
@@ -80,4 +80,4 @@ This remains decision support, not an in-person inspection. Production launch wo
 
 ## Prototype content note
 
-YouTube videos are embedded from official channels such as The Home Depot and This Old House for the private judging prototype. Before a public commercial launch, replace the prototype catalog with licensed, commissioned or explicitly partner-approved content and complete a source-by-source rights review.
+YouTube videos are embedded from official channels such as The Home Depot and This Old House for this prototype. Before a public commercial launch, replace the prototype catalog with licensed, commissioned or explicitly partner-approved content and complete a source-by-source rights review.
